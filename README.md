@@ -17,7 +17,7 @@ Realm path: `gno.land/r/g1mmauvurr863nsghrpzq2nhsmgejd3cmpg7ry7a/shiftcover`
 3. The original poster calls `ConfirmHandover(id)`, changing it to **Done**. The poster can also call `CancelPost(id)` while the post is Open or Claimed.
 4. `Render("")` lists up to 20 latest unexpired Open posts. `Render("post/1")` shows one post. `GetPost(id)` exposes a read-only tuple for integrations.
 
-Posting a past expiry, claiming your own post, claiming twice, or confirming as the wrong address fails. Notes are public. Do not put names, phone numbers, or other private data in them.
+Posting a past claim deadline, claiming your own post, claiming twice, or confirming as the wrong address fails. The deadline closes **new claims**; a claim made before it can still be confirmed later. Notes are public. Do not put names, phone numbers, or other private data in them.
 
 ## Run tests locally
 
@@ -31,7 +31,7 @@ gno lint .
 gno test . -v
 ```
 
-Five unit tests cover the full transition path, caller permissions, expiry and per-address caps, and Markdown sanitization. Tests run in a mocked GnoVM; the live realm is verified separately.
+Seven unit tests cover the full transition path, caller permissions, claim deadlines and per-address caps, slot recycling, and Markdown sanitization. Tests run in a mocked GnoVM; the live realm is verified separately.
 
 ## Deploy on Onyx
 
@@ -59,8 +59,8 @@ The expiration timestamp must be in the future and within 30 days at call time. 
 
 ## Design and limits
 
-- The realm stores at most 500 posts and accepts at most three unexpired Open posts per address. This bounds state and list scans; it also means the board eventually fills. A later release can shard boards by team.
-- Expiry is evaluated when a post is claimed or rendered. There is no background scheduler, and an expired post remains in history.
+- The realm stores at most 500 posts and accepts at most three unexpired Open posts per address. When full, it reuses the oldest Done or Cancelled slot, or a slot 30 days after its claim deadline. IDs never repeat. Older history can disappear after recycling. If 500 retained posts are still active, new posts wait until a slot becomes available. A later release can shard boards by team.
+- The claim deadline is evaluated when a post is claimed or rendered. There is no background scheduler. A claim made before the deadline can still be confirmed later.
 - Dates and shift names are display text, not calendar validation. The signed addresses are the source of identity.
 - Rendered user text is escaped with Gno's Markdown sanitizer; paths are parsed as integer post IDs.
 - No on-chain payment, team membership, notifications, or private scheduling is provided.

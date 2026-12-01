@@ -9,7 +9,7 @@ import (
 
 var alice = address("g125em6arxsnj49vx35f0n0z34putv5ty3376fg5")
 var bob = address("g1juz2yxmdsa6audkp6ep9vfv80c8p5u76e03vvh")
-var carol = address("g1wdjkuer9wgc47h6lta047h6lta047h6l56jtjc")
+var carol = address("g1mmauvurr863nsghrpzq2nhsmgejd3cmpg7ry7a")
 
 func later() int64 { return time.Now().Unix() + 3600 }
 func mustPanic(t *testing.T, fn func()) {
@@ -20,6 +20,7 @@ func mustPanic(t *testing.T, fn func()) {
 
 func TestPostAndRender(cur realm, t *testing.T) {
 	posts = nil
+	nextID = 0
 	testing.SetRealm(testing.NewUserRealm(alice))
 	id := PostShift(cross(cur), "2026-12-02", "night", "need cover", later())
 	if id != 1 {
@@ -29,7 +30,7 @@ func TestPostAndRender(cur realm, t *testing.T) {
 	if !found || poster != alice.String() || date != "2026-12-02" || shift != "night" || note != "need cover" || status != "Open" {
 		t.Fatal("stored post mismatch")
 	}
-	if !strings.Contains(Render(""), "[#1](post/1)") {
+	if !strings.Contains(Render(""), "[#1](/r/g1mmauvurr863nsghrpzq2nhsmgejd3cmpg7ry7a/shiftcover:post/1)") {
 		t.Fatal("post absent from board")
 	}
 	if !strings.Contains(Render("post/1"), "need cover") {
@@ -39,6 +40,7 @@ func TestPostAndRender(cur realm, t *testing.T) {
 
 func TestClaimRules(cur realm, t *testing.T) {
 	posts = nil
+	nextID = 0
 	testing.SetRealm(testing.NewUserRealm(alice))
 	id := PostShift(cross(cur), "2026-12-02", "night", "", later())
 	mustPanic(t, func() { ClaimShift(cross(cur), id) })
@@ -53,6 +55,7 @@ func TestClaimRules(cur realm, t *testing.T) {
 
 func TestConfirmOnlyByPoster(cur realm, t *testing.T) {
 	posts = nil
+	nextID = 0
 	testing.SetRealm(testing.NewUserRealm(alice))
 	id := PostShift(cross(cur), "2026-12-02", "night", "", later())
 	testing.SetRealm(testing.NewUserRealm(bob))
@@ -68,6 +71,7 @@ func TestConfirmOnlyByPoster(cur realm, t *testing.T) {
 
 func TestCancelRules(cur realm, t *testing.T) {
 	posts = nil
+	nextID = 0
 	testing.SetRealm(testing.NewUserRealm(alice))
 	id := PostShift(cross(cur), "2026-12-02", "night", "", later())
 	testing.SetRealm(testing.NewUserRealm(carol))
@@ -84,6 +88,7 @@ func TestCancelRules(cur realm, t *testing.T) {
 
 func TestExpiryCapsAndSanitization(cur realm, t *testing.T) {
 	posts = nil
+	nextID = 0
 	testing.SetRealm(testing.NewUserRealm(alice))
 	mustPanic(t, func() { PostShift(cross(cur), "today", "night", "", time.Now().Unix()-1) })
 	mustPanic(t, func() { PostShift(cross(cur), "today", "night", strings.Repeat("x", 141), later()) })
@@ -95,5 +100,42 @@ func TestExpiryCapsAndSanitization(cur realm, t *testing.T) {
 	id := PostShift(cross(cur), "today", "[x](javascript:alert(1))", "", later())
 	if strings.Contains(Render("post/"+strconv.Itoa(id)), "[x](javascript") {
 		t.Fatal("markdown injection")
+	}
+}
+
+func TestClaimDeadlineAndLateConfirmation(cur realm, t *testing.T) {
+	posts = nil
+	nextID = 0
+	testing.SetRealm(testing.NewUserRealm(alice))
+	id := PostShift(cross(cur), "2026-12-02", "night", "", later())
+	posts[0].expires = time.Now().Unix() - 1
+	testing.SetRealm(testing.NewUserRealm(bob))
+	mustPanic(t, func() { ClaimShift(cross(cur), id) })
+	posts[0].expires = later()
+	ClaimShift(cross(cur), id)
+	posts[0].expires = time.Now().Unix() - 1
+	testing.SetRealm(testing.NewUserRealm(alice))
+	ConfirmHandover(cross(cur), id)
+	_, _, _, _, _, _, status, _ := GetPost(id)
+	if status != "Done" {
+		t.Fatal("confirmed claim not recorded")
+	}
+}
+
+func TestSlotRecycling(cur realm, t *testing.T) {
+	posts = nil
+	nextID = maxPosts
+	for i := 1; i <= maxPosts; i++ {
+		posts = append(posts, post{id: i, poster: alice, status: "Done"})
+	}
+	testing.SetRealm(testing.NewUserRealm(alice))
+	id := PostShift(cross(cur), "2026-12-02", "night", "", later())
+	if id != maxPosts+1 || len(posts) != maxPosts {
+		t.Fatal("slot not recycled")
+	}
+	_, _, _, _, _, _, _, oldFound := GetPost(1)
+	_, _, _, _, _, _, _, newFound := GetPost(id)
+	if oldFound || !newFound {
+		t.Fatal("IDs were reused or new post missing")
 	}
 }
