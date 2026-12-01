@@ -1,0 +1,20 @@
+name: Gno checks
+on:
+  push:
+  pull_request:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Gno CLI
+        run: curl -fsSL https://raw.githubusercontent.com/gnolang/gno/v1.8.0/misc/install.sh | sh
+      - name: Fetch matching Gno source
+        run: git clone --depth 1 --branch v1.8.0 https://github.com/gnolang/gno.git "$RUNNER_TEMP/gno-sdk"
+      - name: Format, lint, test
+        env:
+          GNOROOT: ${{ runner.temp }}/gno-sdk
+        run: |
+          "$HOME/.gno/bin/gno" fmt -diff .
+          "$HOME/.gno/bin/gno" lint .
+          "$HOME/.gno/bin/gno" test . -v
