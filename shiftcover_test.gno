@@ -139,3 +139,30 @@ func TestSlotRecycling(cur realm, t *testing.T) {
 		t.Fatal("IDs were reused or new post missing")
 	}
 }
+
+func TestRecyclingBoundaries(cur realm, t *testing.T) {
+	posts = nil
+	nextID = maxPosts
+	for i := 1; i <= maxPosts; i++ {
+		posts = append(posts, post{id: i, poster: alice, status: "Claimed", expires: later()})
+	}
+	testing.SetRealm(testing.NewUserRealm(bob))
+	mustPanic(t, func() { PostShift(cross(cur), "today", "night", "", later()) })
+	if nextID != maxPosts {
+		t.Fatal("failed post burned an ID")
+	}
+	posts[0].status = "Cancelled"
+	id := PostShift(cross(cur), "today", "night", "", later())
+	if id != maxPosts+1 {
+		t.Fatal("cancelled slot not recycled")
+	}
+	posts[0].expires = time.Now().Unix() - 60*60*24*31
+	id = PostShift(cross(cur), "today", "night", "", later())
+	if id != maxPosts+2 {
+		t.Fatal("old claimed slot not recycled")
+	}
+	_, _, _, _, _, _, _, oldFound := GetPost(2)
+	if oldFound {
+		t.Fatal("recycled ID still found")
+	}
+}
