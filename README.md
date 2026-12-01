@@ -6,7 +6,17 @@ Built for the [Gnome Tavern Hackathon](https://dorahacks.io/hackathon/gnome-tave
 
 ## Live deployment
 
-Deployment: **pending testnet funding**. The deployment link and a transaction-backed example will be added after a successful Onyx deployment. Do not treat the local tests below as proof of deployment.
+Live on the Onyx testnet (chain `onyx-1`): <https://onyx.testnets.gno.land/r/g1mmauvurr863nsghrpzq2nhsmgejd3cmpg7ry7a/shiftcover>
+
+The realm is exercised end to end on chain. A demo recording that walks a post from **Open → Claimed → Done** is in [`demo/shiftcover-live-demo.mp4`](demo/shiftcover-live-demo.mp4).
+
+Transaction-backed example (post #2, two real testnet addresses):
+
+| Step | Caller | Function | Tx hash |
+|---|---|---|---|
+| Post | `g1mm…ry7a` | `PostShift` | `XsLBE0C2rX6Hi93V0rvfUYWUEaUa3M9Ov4embP/6UCY=` |
+| Claim | `g17e…u9e` | `ClaimShift` | `/TLtn95DA58qrrh2hbVrlZ73spFaV7ZYy39G419wCfk=` |
+| Confirm | `g1mm…ry7a` | `ConfirmHandover` | `sd3P0b4t78FkzjDhXy5mkvLF9r2KCynYTh1REDBiF8A=` |
 
 Realm path: `gno.land/r/g1mmauvurr863nsghrpzq2nhsmgejd3cmpg7ry7a/shiftcover`
 
